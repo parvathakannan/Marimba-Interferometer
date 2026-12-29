@@ -18,6 +18,19 @@ export class MarimbaInterferometerGame {
     this.menuTime = 0;
     this.gameTime = 0;
     this.mallets = [];
+    this.keys = new Set();
+    this.player = {
+      x: 0,
+      y: 0,
+      radius: 14,
+      speed: 210,
+      vx: 0,
+      vy: 0,
+      walkPhase: 0,
+      facing: 0,
+    };
+    this.channels = [];
+    this.splitters = [];
     this.width = 0;
     this.height = 0;
     this.rafId = null;
@@ -38,6 +51,32 @@ export class MarimbaInterferometerGame {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     this.layoutBars();
+    this.layoutEnvironment();
+  }
+
+  layoutEnvironment() {
+    const cx = this.width / 2;
+    const midY = this.height * 0.48;
+
+    // Narrow channel barriers (AABB walls) creating acoustic corridors
+    const wallW = Math.max(80, this.width * 0.16);
+    const wallH = 16;
+    this.channels = [
+      { x: cx - wallW - 44, y: midY - 40, w: wallW, h: wallH },
+      { x: cx + 44, y: midY - 40, w: wallW, h: wallH },
+      { x: cx - wallW * 0.5, y: midY + 55, w: wallW, h: wallH },
+    ];
+
+    // Interactive wave-splitters
+    this.splitters = [
+      { x: cx - 120, y: midY - 95, radius: 16, angle: Math.PI / 4, cooldown: 0 },
+      { x: cx + 120, y: midY - 95, radius: 16, angle: -Math.PI / 4, cooldown: 0 },
+    ];
+
+    if (this.player.x === 0 && this.player.y === 0) {
+      this.player.x = cx;
+      this.player.y = midY + 12;
+    }
   }
 
   layoutBars() {
@@ -73,6 +112,9 @@ export class MarimbaInterferometerGame {
     this.selectedLevel = level;
     resetRunState(this.state);
     this.state.mode = GAME_STATES.PLAYING;
+    this.player.x = this.width / 2;
+    this.player.y = this.height * 0.52;
+    this.layoutEnvironment();
     const targetCount = Math.min(4, Math.max(2, level + 1));
     for (let i = 0; i < targetCount; i++) {
       this.spawnTarget();
@@ -155,6 +197,14 @@ export class MarimbaInterferometerGame {
     const x = clientX - rect.left;
     const y = clientY - rect.top;
 
+    // Check interactive wave-splitters first
+    for (const sp of this.splitters) {
+      if (Math.hypot(x - sp.x, y - sp.y) <= sp.radius + 8) {
+        sp.angle += Math.PI / 4;
+        return;
+      }
+    }
+
     for (const bar of this.state.bars) {
       if (x >= bar.x && x <= bar.x + bar.w && y >= bar.y && y <= bar.y + bar.h) {
         this.strikeBar(bar.index);
@@ -203,6 +253,8 @@ export class MarimbaInterferometerGame {
     }
     this.mallets = this.mallets.filter((m) => m.age < m.duration);
 
+    this.updatePlayer(dt);
+
     // Propagate waves
     for (const wave of this.state.waves) {
       wave.age += dt;
@@ -211,6 +263,30 @@ export class MarimbaInterferometerGame {
     this.state.waves = this.state.waves.filter(
       (w) => w.age < WAVE_LIFETIME && w.radius < WAVE_MAX_RADIUS
     );
+
+    // Interactive wave-splitters: split incoming waves
+    for (const sp of this.splitters) {
+      if (sp.cooldown > 0) sp.cooldown = Math.max(0, sp.cooldown - dt);
+      if (sp.cooldown > 0) continue;
+
+      for (const wave of this.state.waves) {
+        if (wave.isSplit) continue;
+        const dist = Math.hypot(wave.x - sp.x, wave.y - sp.y);
+        if (Math.abs(dist - wave.radius) <= 10) {
+          sp.cooldown = 0.55;
+          this.state.waves.push({
+            x: sp.x,
+            y: sp.y,
+            radius: 8,
+            age: 0,
+            color: '#22d3ee',
+            freq: wave.freq,
+            isSplit: true,
+          });
+          break;
+        }
+      }
+    }
 
     // Check constructive interference at target nodes
     let totalCharge = 0;
@@ -260,10 +336,153 @@ export class MarimbaInterferometerGame {
     }
 
     this.renderAmphitheaterBackdrop(ctx);
+    this.renderFloorTiles(ctx);
+    this.renderChannels(ctx);
+    this.renderSplitters(ctx);
     this.renderWaves(ctx);
     this.renderTargets(ctx);
     this.renderBars(ctx);
+    this.renderPlayer(ctx);
     this.renderMallets(ctx);
+  }
+
+  updatePlayer(dt) {
+    let dx = 0;
+    let dy = 0;
+    if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) dy -= 1;
+    if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) dy += 1;
+    if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) dx -= 1;
+    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) dx += 1;
+
+    if (dx !== 0 || dy !== 0) {
+      const len = Math.hypot(dx, dy);
+      dx /= len;
+      dy /= len;
+      this.player.facing = Math.atan2(dy, dx);
+      this.player.walkPhase += dt * 10;
+    }
+
+    this.player.x += dx * this.player.speed * dt;
+    this.player.y += dy * this.player.speed * dt;
+
+    // Stage bounds
+    const r = this.player.radius;
+    const maxY = this.height - 190;
+    this.player.x = Math.max(r + 8, Math.min(this.width - r - 8, this.player.x));
+    this.player.y = Math.max(r + 8, Math.min(maxY, this.player.y));
+
+    // Accurate Circle-vs-AABB collision detection against narrow channel walls
+    for (const wall of this.channels) {
+      const closestX = Math.max(wall.x, Math.min(this.player.x, wall.x + wall.w));
+      const closestY = Math.max(wall.y, Math.min(this.player.y, wall.y + wall.h));
+      const distX = this.player.x - closestX;
+      const distY = this.player.y - closestY;
+      const distSq = distX * distX + distY * distY;
+
+      if (distSq < r * r) {
+        const dist = Math.sqrt(distSq) || 0.001;
+        const overlap = r - dist;
+        this.player.x += (distX / dist) * overlap;
+        this.player.y += (distY / dist) * overlap;
+      }
+    }
+  }
+
+  renderFloorTiles(ctx) {
+    ctx.save();
+    const tileSize = 48;
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.07)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < this.width; x += tileSize) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, this.height);
+      ctx.stroke();
+    }
+    for (let y = 0; y < this.height; y += tileSize) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(this.width, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  renderChannels(ctx) {
+    ctx.save();
+    for (const wall of this.channels) {
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(wall.x, wall.y, wall.w, wall.h, 6);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  renderSplitters(ctx) {
+    ctx.save();
+    for (const sp of this.splitters) {
+      ctx.translate(sp.x, sp.y);
+      ctx.rotate(sp.angle);
+
+      ctx.fillStyle = sp.cooldown > 0 ? 'rgba(34, 211, 238, 0.45)' : 'rgba(34, 211, 238, 0.18)';
+      ctx.strokeStyle = '#22d3ee';
+      ctx.shadowColor = '#22d3ee';
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 2;
+
+      ctx.beginPath();
+      ctx.moveTo(0, -sp.radius);
+      ctx.lineTo(sp.radius, 0);
+      ctx.lineTo(0, sp.radius);
+      ctx.lineTo(-sp.radius, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    ctx.restore();
+  }
+
+  renderPlayer(ctx) {
+    const p = this.player;
+    const bob = Math.sin(p.walkPhase) * 2;
+
+    ctx.save();
+    ctx.translate(p.x, p.y + bob);
+
+    // Shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(0, p.radius - 1 - bob, p.radius * 0.9, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Conductor cloak/body
+    ctx.fillStyle = '#f59e0b';
+    ctx.strokeStyle = '#fef3c7';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, p.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Direction indicator (baton)
+    const bx = Math.cos(p.facing) * (p.radius + 7);
+    const by = Math.sin(p.facing) * (p.radius + 7);
+    ctx.strokeStyle = '#22d3ee';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(bx, by);
+    ctx.stroke();
+
+    ctx.restore();
   }
 
   renderAmphitheaterMenu(ctx) {

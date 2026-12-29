@@ -71,8 +71,9 @@ canvas.addEventListener('pointerdown', (e) => {
   game.handlePointerDown(e.clientX, e.clientY);
 });
 
-// Keyboard input (1-7 for bars, Space/Escape for pause)
+// Keyboard input (1-7 for bars, WASD/Arrows for player, Space/Escape for pause)
 window.addEventListener('keydown', (e) => {
+  game.keys.add(e.code);
   if (e.repeat) return;
 
   if (e.code === 'Space' || e.code === 'Escape') {
@@ -85,6 +86,10 @@ window.addEventListener('keydown', (e) => {
   if (barIndex !== -1) {
     game.strikeBar(barIndex);
   }
+});
+
+window.addEventListener('keyup', (e) => {
+  game.keys.delete(e.code);
 });
 
 // Responsive resize
