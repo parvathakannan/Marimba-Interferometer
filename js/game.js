@@ -16,6 +16,8 @@ export class MarimbaInterferometerGame {
     this.state = createInitialState();
     this.selectedLevel = 1;
     this.menuTime = 0;
+    this.gameTime = 0;
+    this.mallets = [];
     this.width = 0;
     this.height = 0;
     this.rafId = null;
@@ -128,6 +130,15 @@ export class MarimbaInterferometerGame {
     bar.hitFlash = 1;
     audio.playBar(bar.freq);
 
+    // Spawn a colorful mallet strike animation
+    this.mallets.push({
+      x: bar.cx,
+      y: bar.y + 18,
+      color: bar.color,
+      age: 0,
+      duration: 0.28,
+    });
+
     this.state.waves.push({
       x: bar.cx,
       y: bar.cy,
@@ -170,6 +181,7 @@ export class MarimbaInterferometerGame {
   }
 
   update(dt) {
+    this.gameTime += dt;
     // Timer
     this.state.timeLeft = Math.max(0, this.state.timeLeft - dt);
     if (this.state.timeLeft <= 0) {
@@ -184,6 +196,12 @@ export class MarimbaInterferometerGame {
         bar.hitFlash = Math.max(0, bar.hitFlash - dt * 3.5);
       }
     }
+
+    // Update mallet strike animations
+    for (const m of this.mallets) {
+      m.age += dt;
+    }
+    this.mallets = this.mallets.filter((m) => m.age < m.duration);
 
     // Propagate waves
     for (const wave of this.state.waves) {
@@ -241,10 +259,11 @@ export class MarimbaInterferometerGame {
       return;
     }
 
-    this.renderGrid(ctx);
+    this.renderAmphitheaterBackdrop(ctx);
     this.renderWaves(ctx);
     this.renderTargets(ctx);
     this.renderBars(ctx);
+    this.renderMallets(ctx);
   }
 
   renderAmphitheaterMenu(ctx) {
@@ -288,37 +307,86 @@ export class MarimbaInterferometerGame {
     ctx.restore();
   }
 
-  renderGrid(ctx) {
-    ctx.save();
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.06)';
-    ctx.lineWidth = 1;
-    const step = 48;
+  renderAmphitheaterBackdrop(ctx) {
+    const cx = this.width / 2;
+    const stageY = this.height * 0.88;
+    const maxR = Math.hypot(this.width, this.height) * 0.8;
 
-    for (let x = 0; x < this.width; x += step) {
+    ctx.save();
+
+    // Atmospheric stage spotlights
+    const stageGlow = ctx.createRadialGradient(cx, stageY, 20, cx, stageY, maxR * 0.72);
+    stageGlow.addColorStop(0, 'rgba(245, 158, 11, 0.18)');
+    stageGlow.addColorStop(0.45, 'rgba(34, 211, 238, 0.06)');
+    stageGlow.addColorStop(1, 'rgba(11, 15, 23, 0)');
+    ctx.fillStyle = stageGlow;
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    // Subtle diagonal spotlight beams
+    ctx.fillStyle = 'rgba(254, 243, 199, 0.025)';
+    ctx.beginPath();
+    ctx.moveTo(this.width * 0.15, 0);
+    ctx.lineTo(this.width * 0.35, 0);
+    ctx.lineTo(cx + 80, stageY);
+    ctx.lineTo(cx - 120, stageY);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(this.width * 0.65, 0);
+    ctx.lineTo(this.width * 0.85, 0);
+    ctx.lineTo(cx + 120, stageY);
+    ctx.lineTo(cx - 80, stageY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Tiered amphitheater seating arcs
+    const tiers = 6;
+    for (let i = 1; i <= tiers; i++) {
+      const r = (maxR / tiers) * i * 0.85;
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(245, 158, 11, 0.09)' : 'rgba(148, 163, 184, 0.07)';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, this.height);
+      ctx.arc(cx, stageY, r, Math.PI * 1.05, Math.PI * 1.95);
       ctx.stroke();
     }
-    for (let y = 0; y < this.height; y += step) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(this.width, y);
-      ctx.stroke();
+
+    // Floating musical decorations (♪, ♫, 𝄞)
+    const notes = ['♪', '♫', '♩', '♬'];
+    ctx.font = '18px Georgia, serif';
+    ctx.textAlign = 'center';
+    for (let i = 0; i < 8; i++) {
+      const x = ((i + 0.5) / 8) * this.width;
+      const y = 48 + Math.sin(this.gameTime * 0.9 + i * 1.3) * 10 + (i % 2) * 28;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(245, 158, 11, 0.16)' : 'rgba(34, 211, 238, 0.14)';
+      ctx.fillText(notes[i % notes.length], x, y);
     }
+
     ctx.restore();
   }
 
   renderWaves(ctx) {
     ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
     for (const wave of this.state.waves) {
-      const alpha = Math.max(0, 1 - wave.age / WAVE_LIFETIME) * 0.75;
+      const alpha = Math.max(0, 1 - wave.age / WAVE_LIFETIME) * 0.72;
       ctx.strokeStyle = wave.color;
+      ctx.shadowColor = wave.color;
+      ctx.shadowBlur = 14;
       ctx.globalAlpha = alpha;
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
       ctx.stroke();
+
+      // Inner harmonic shimmer ring
+      if (wave.radius > 14) {
+        ctx.globalAlpha = alpha * 0.35;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(wave.x, wave.y, wave.radius - 8, 0, Math.PI * 2);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
@@ -326,36 +394,44 @@ export class MarimbaInterferometerGame {
   renderTargets(ctx) {
     ctx.save();
     for (const target of this.state.targets) {
-      const glow = 1 + Math.sin(target.pulse) * 0.12;
+      const glow = 1 + Math.sin(target.pulse) * 0.1;
       const r = target.radius * glow;
+      const isCharging = target.charge > 0.15;
 
-      // Outer ring
-      ctx.strokeStyle = target.charge > 0.2 ? '#34d399' : '#22d3ee';
+      // Resonating platform pedestal
+      ctx.fillStyle = isCharging ? 'rgba(52, 211, 153, 0.14)' : 'rgba(34, 211, 238, 0.1)';
+      ctx.strokeStyle = isCharging ? '#34d399' : '#22d3ee';
+      ctx.shadowColor = isCharging ? '#34d399' : '#22d3ee';
+      ctx.shadowBlur = isCharging ? 18 : 10;
       ctx.lineWidth = 2;
+
       ctx.beginPath();
-      ctx.arc(target.x, target.y, r, 0, Math.PI * 2);
+      ctx.ellipse(target.x, target.y + 8, r * 1.35, r * 0.48, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Floating harmonic crystal/orb
+      ctx.beginPath();
+      ctx.arc(target.x, target.y, r * 0.65, 0, Math.PI * 2);
+      ctx.fillStyle = isCharging ? 'rgba(245, 158, 11, 0.45)' : 'rgba(34, 211, 238, 0.28)';
+      ctx.fill();
       ctx.stroke();
 
       // Charge arc
       if (target.charge > 0) {
         ctx.strokeStyle = '#f59e0b';
+        ctx.shadowColor = '#f59e0b';
         ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.arc(
           target.x,
           target.y,
-          r + 5,
+          r + 6,
           -Math.PI / 2,
           -Math.PI / 2 + Math.PI * 2 * target.charge
         );
         ctx.stroke();
       }
-
-      // Core dot
-      ctx.fillStyle = 'rgba(34, 211, 238, 0.25)';
-      ctx.beginPath();
-      ctx.arc(target.x, target.y, r * 0.55, 0, Math.PI * 2);
-      ctx.fill();
     }
     ctx.restore();
   }
@@ -365,9 +441,33 @@ export class MarimbaInterferometerGame {
     for (const bar of this.state.bars) {
       const flash = bar.hitFlash;
 
-      // Rosewood bar body
-      ctx.fillStyle = flash > 0.05 ? bar.color : '#2b1d16';
+      // Brass/bronze resonator tube beneath each wooden bar
+      const tubeW = Math.min(18, bar.w * 0.36);
+      const tubeH = bar.h * 0.28;
+      const tubeGrad = ctx.createLinearGradient(bar.cx - tubeW / 2, 0, bar.cx + tubeW / 2, 0);
+      tubeGrad.addColorStop(0, '#78350f');
+      tubeGrad.addColorStop(0.5, '#d97706');
+      tubeGrad.addColorStop(1, '#78350f');
+      ctx.fillStyle = tubeGrad;
+      ctx.beginPath();
+      ctx.roundRect(bar.cx - tubeW / 2, bar.y + bar.h - 4, tubeW, tubeH, 4);
+      ctx.fill();
+
+      // Rosewood bar gradient
+      const woodGrad = ctx.createLinearGradient(bar.x, bar.y, bar.x, bar.y + bar.h);
+      if (flash > 0.05) {
+        woodGrad.addColorStop(0, bar.color);
+        woodGrad.addColorStop(1, '#451a03');
+      } else {
+        woodGrad.addColorStop(0, '#5c2d16');
+        woodGrad.addColorStop(0.5, '#3e1e0f');
+        woodGrad.addColorStop(1, '#261108');
+      }
+
+      ctx.fillStyle = woodGrad;
       ctx.strokeStyle = bar.color;
+      ctx.shadowColor = flash > 0.05 ? bar.color : 'transparent';
+      ctx.shadowBlur = flash * 16;
       ctx.lineWidth = 2;
 
       ctx.beginPath();
@@ -376,14 +476,43 @@ export class MarimbaInterferometerGame {
       ctx.stroke();
 
       // Note & key label
-      ctx.fillStyle = flash > 0.2 ? '#0b0f17' : '#f1f5f9';
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = flash > 0.2 ? '#0b0f17' : '#fef3c7';
       ctx.font = '700 13px system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(bar.note, bar.cx, bar.y + bar.h - 24);
 
-      ctx.fillStyle = flash > 0.2 ? '#0b0f17' : '#94a3b8';
+      ctx.fillStyle = flash > 0.2 ? '#0b0f17' : '#cbd5e1';
       ctx.font = '600 11px system-ui, sans-serif';
       ctx.fillText(`[${bar.key}]`, bar.cx, bar.y + bar.h - 9);
+    }
+    ctx.restore();
+  }
+
+  renderMallets(ctx) {
+    ctx.save();
+    for (const m of this.mallets) {
+      const t = m.age / m.duration;
+      const bounce = Math.sin(t * Math.PI);
+      const headY = m.y - bounce * 28;
+      const alpha = 1 - t;
+
+      ctx.globalAlpha = alpha;
+      // Rattan/birch shaft
+      ctx.strokeStyle = '#fde68a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(m.x + 18, headY + 34);
+      ctx.lineTo(m.x, headY);
+      ctx.stroke();
+
+      // Colorful yarn-wound mallet head
+      ctx.fillStyle = m.color;
+      ctx.shadowColor = m.color;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(m.x, headY, 8, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
