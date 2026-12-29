@@ -8,6 +8,7 @@ const ui = {
   hud: document.getElementById('hud'),
   score: document.getElementById('hud-score'),
   resonance: document.getElementById('hud-resonance'),
+  pitch: document.getElementById('hud-pitch'),
   time: document.getElementById('hud-time'),
   finalScore: document.getElementById('final-score'),
   menuOverlay: document.getElementById('overlay-menu'),

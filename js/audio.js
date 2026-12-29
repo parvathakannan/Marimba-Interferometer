@@ -21,12 +21,14 @@ class MarimbaAudio {
     }
   }
 
-  playBar(freq) {
+  playBar(freq, malletType = 'medium') {
     if (this.isMuted) return;
     this.ensureContext();
     if (!this.ctx) return;
 
     const now = this.ctx.currentTime;
+    const harmonicGain = malletType === 'hard' ? 0.16 : malletType === 'soft' ? 0.04 : 0.09;
+    const decay = malletType === 'soft' ? 0.95 : malletType === 'hard' ? 0.55 : 0.75;
 
     // Fundamental sine wave (warm marimba body)
     const osc1 = this.ctx.createOscillator();
@@ -36,12 +38,12 @@ class MarimbaAudio {
 
     gain1.gain.setValueAtTime(0.001, now);
     gain1.gain.exponentialRampToValueAtTime(0.32, now + 0.008);
-    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+    gain1.gain.exponentialRampToValueAtTime(0.001, now + decay);
 
     osc1.connect(gain1);
     gain1.connect(this.ctx.destination);
     osc1.start(now);
-    osc1.stop(now + 0.78);
+    osc1.stop(now + decay + 0.04);
 
     // 4th harmonic overtone (classic marimba mallet attack)
     const osc2 = this.ctx.createOscillator();
@@ -50,7 +52,7 @@ class MarimbaAudio {
     osc2.frequency.setValueAtTime(freq * 4, now);
 
     gain2.gain.setValueAtTime(0.001, now);
-    gain2.gain.exponentialRampToValueAtTime(0.09, now + 0.004);
+    gain2.gain.exponentialRampToValueAtTime(harmonicGain, now + 0.004);
     gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
 
     osc2.connect(gain2);

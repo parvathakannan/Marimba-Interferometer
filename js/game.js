@@ -16,6 +16,8 @@ export class MarimbaInterferometerGame {
     this.state = createInitialState();
     this.selectedLevel = 1;
     this.pitchMultiplier = 1.0;
+    this.malletType = 'medium';
+    this.freqLabels = [];
     this.menuTime = 0;
     this.gameTime = 0;
     this.mallets = [];
@@ -198,8 +200,19 @@ export class MarimbaInterferometerGame {
     const bar = this.state.bars[index];
     if (!bar) return;
 
+    const actualFreq = bar.freq * this.pitchMultiplier;
     bar.hitFlash = 1;
-    audio.playBar(bar.freq * this.pitchMultiplier);
+    audio.playBar(actualFreq, this.malletType);
+
+    // Floating frequency visual feedback
+    this.freqLabels.push({
+      x: bar.cx,
+      y: bar.y - 12,
+      text: `${Math.round(actualFreq)} Hz`,
+      color: bar.color,
+      age: 0,
+      duration: 0.9,
+    });
 
     // Spawn a colorful mallet strike animation
     this.mallets.push({
@@ -216,7 +229,7 @@ export class MarimbaInterferometerGame {
       radius: 6,
       age: 0,
       color: bar.color,
-      freq: bar.freq,
+      freq: actualFreq,
     });
   }
 
@@ -281,6 +294,13 @@ export class MarimbaInterferometerGame {
       m.age += dt;
     }
     this.mallets = this.mallets.filter((m) => m.age < m.duration);
+
+    // Update floating frequency labels
+    for (const lbl of this.freqLabels) {
+      lbl.age += dt;
+      lbl.y -= dt * 28;
+    }
+    this.freqLabels = this.freqLabels.filter((l) => l.age < l.duration);
 
     this.updatePlayer(dt);
 
@@ -371,8 +391,21 @@ export class MarimbaInterferometerGame {
     this.renderWaves(ctx);
     this.renderTargets(ctx);
     this.renderBars(ctx);
+    this.renderFreqLabels(ctx);
     this.renderPlayer(ctx);
     this.renderMallets(ctx);
+  }
+
+  renderFreqLabels(ctx) {
+    ctx.save();
+    ctx.font = '700 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    for (const lbl of this.freqLabels) {
+      ctx.globalAlpha = Math.max(0, 1 - lbl.age / lbl.duration);
+      ctx.fillStyle = lbl.color;
+      ctx.fillText(lbl.text, lbl.x, lbl.y);
+    }
+    ctx.restore();
   }
 
   updatePlayer(dt) {
@@ -627,12 +660,13 @@ export class MarimbaInterferometerGame {
       ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Inner harmonic shimmer ring
-      if (wave.radius > 14) {
-        ctx.globalAlpha = alpha * 0.35;
+      // Inner harmonic shimmer ring (spacing reflects acoustic frequency)
+      const ringGap = Math.max(5, Math.min(18, 4200 / (wave.freq || 330)));
+      if (wave.radius > ringGap + 4) {
+        ctx.globalAlpha = alpha * 0.4;
         ctx.lineWidth = 1.2;
         ctx.beginPath();
-        ctx.arc(wave.x, wave.y, wave.radius - 8, 0, Math.PI * 2);
+        ctx.arc(wave.x, wave.y, wave.radius - ringGap, 0, Math.PI * 2);
         ctx.stroke();
       }
     }
@@ -768,6 +802,9 @@ export class MarimbaInterferometerGame {
   updateHUD() {
     this.ui.score.textContent = String(this.state.score);
     this.ui.resonance.textContent = `${this.state.resonance}%`;
+    if (this.ui.pitch) {
+      this.ui.pitch.textContent = `${this.pitchMultiplier.toFixed(2)}×`;
+    }
     this.ui.time.textContent = `${Math.ceil(this.state.timeLeft)}s`;
   }
 
