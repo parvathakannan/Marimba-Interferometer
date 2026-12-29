@@ -68,9 +68,18 @@ document.getElementById('btn-menu-pause').addEventListener('click', () => game.t
 document.getElementById('btn-restart-over').addEventListener('click', () => game.start());
 document.getElementById('btn-menu-over').addEventListener('click', () => game.toMenu());
 
-// Pointer input on canvas
+// Pointer input on canvas (strike bars, drag/rotate wave-splitters)
 canvas.addEventListener('pointerdown', (e) => {
   game.handlePointerDown(e.clientX, e.clientY);
+});
+window.addEventListener('pointermove', (e) => {
+  game.handlePointerMove(e.clientX, e.clientY);
+});
+window.addEventListener('pointerup', () => {
+  game.handlePointerUp();
+});
+window.addEventListener('pointercancel', () => {
+  game.handlePointerUp();
 });
 
 // Keyboard input (1-7 for bars, WASD/Arrows for player, Space/Escape for pause)

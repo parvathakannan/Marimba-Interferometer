@@ -34,6 +34,7 @@ export class MarimbaInterferometerGame {
     };
     this.channels = [];
     this.splitters = [];
+    this.draggedSplitter = null;
     this.width = 0;
     this.height = 0;
     this.rafId = null;
@@ -233,15 +234,30 @@ export class MarimbaInterferometerGame {
     });
   }
 
+  handlePointerMove(clientX, clientY) {
+    if (!this.draggedSplitter || this.state.mode !== GAME_STATES.PLAYING) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
+    const pad = this.draggedSplitter.radius + 12;
+    this.draggedSplitter.x = Math.max(pad, Math.min(this.width - pad, x));
+    this.draggedSplitter.y = Math.max(pad, Math.min(this.height - 195, y));
+  }
+
+  handlePointerUp() {
+    this.draggedSplitter = null;
+  }
+
   handlePointerDown(clientX, clientY) {
     if (this.state.mode !== GAME_STATES.PLAYING) return;
     const rect = this.canvas.getBoundingClientRect();
     const x = clientX - rect.left;
     const y = clientY - rect.top;
 
-    // Check interactive wave-splitters first
+    // Check interactive wave-splitters first (drag to move, tap to rotate)
     for (const sp of this.splitters) {
-      if (Math.hypot(x - sp.x, y - sp.y) <= sp.radius + 8) {
+      if (Math.hypot(x - sp.x, y - sp.y) <= sp.radius + 10) {
+        this.draggedSplitter = sp;
         sp.angle += Math.PI / 4;
         return;
       }
@@ -313,7 +329,7 @@ export class MarimbaInterferometerGame {
       (w) => w.age < WAVE_LIFETIME && w.radius < WAVE_MAX_RADIUS
     );
 
-    // Interactive wave-splitters: split incoming waves
+    // Interactive wave-splitters: synchronized two-node wave emission
     for (const sp of this.splitters) {
       if (sp.cooldown > 0) sp.cooldown = Math.max(0, sp.cooldown - dt);
       if (sp.cooldown > 0) continue;
@@ -322,16 +338,18 @@ export class MarimbaInterferometerGame {
         if (wave.isSplit) continue;
         const dist = Math.hypot(wave.x - sp.x, wave.y - sp.y);
         if (Math.abs(dist - wave.radius) <= 10) {
-          sp.cooldown = 0.55;
-          this.state.waves.push({
-            x: sp.x,
-            y: sp.y,
-            radius: 8,
-            age: 0,
-            color: '#22d3ee',
-            freq: wave.freq,
-            isSplit: true,
-          });
+          for (const node of this.splitters) {
+            node.cooldown = 0.55;
+            this.state.waves.push({
+              x: node.x,
+              y: node.y,
+              radius: 8,
+              age: 0,
+              color: '#22d3ee',
+              freq: wave.freq,
+              isSplit: true,
+            });
+          }
           break;
         }
       }
@@ -486,6 +504,22 @@ export class MarimbaInterferometerGame {
 
   renderSplitters(ctx) {
     ctx.save();
+
+    // Two-node interferometer connection beam
+    if (this.splitters.length >= 2) {
+      const a = this.splitters[0];
+      const b = this.splitters[1];
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.lineDashOffset = -this.gameTime * 28;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
     for (const sp of this.splitters) {
       ctx.translate(sp.x, sp.y);
       ctx.rotate(sp.angle);
