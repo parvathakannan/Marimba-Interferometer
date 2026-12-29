@@ -40,6 +40,7 @@ export class MarimbaInterferometerGame {
     this.splitters = [];
     this.platforms = [];
     this.machinery = [];
+    this.unstableTiles = [];
     this.draggedSplitter = null;
     this.width = 0;
     this.height = 0;
@@ -125,6 +126,13 @@ export class MarimbaInterferometerGame {
       this.player.x = cx;
       this.player.y = midY + 12;
     }
+
+    // Unstable crumbling floor tiles (2-step countdown: 2 -> 1 -> fallen)
+    this.unstableTiles = [
+      { x: cx - 110, y: midY + 20, w: 48, h: 48, stage: 2, timer: 0, triggered: false },
+      { x: cx + 62, y: midY + 20, w: 48, h: 48, stage: 2, timer: 0, triggered: false },
+      { x: cx - 24, y: midY - 125, w: 48, h: 48, stage: 2, timer: 0, triggered: false },
+    ];
   }
 
   layoutBars() {
@@ -387,6 +395,7 @@ export class MarimbaInterferometerGame {
     }
 
     this.updatePlayer(dt);
+    this.updateUnstableTiles(dt);
 
     // Propagate waves
     for (const wave of this.state.waves) {
@@ -515,6 +524,7 @@ export class MarimbaInterferometerGame {
 
     this.renderAmphitheaterBackdrop(ctx);
     this.renderFloorTiles(ctx);
+    this.renderUnstableTiles(ctx);
     this.renderWavePaths(ctx);
     this.renderPlatforms(ctx);
     this.renderChannels(ctx);
@@ -626,6 +636,79 @@ export class MarimbaInterferometerGame {
         this.player.y += (distY / dist) * overlap;
       }
     }
+  }
+
+  updateUnstableTiles(dt) {
+    const px = this.player.x;
+    const py = this.player.y;
+
+    for (const tile of this.unstableTiles) {
+      const onTile =
+        px >= tile.x && px <= tile.x + tile.w && py >= tile.y && py <= tile.y + tile.h;
+
+      if (onTile && !tile.triggered && tile.stage > 0) {
+        tile.triggered = true;
+        tile.timer = 0.85; // 0.85s per countdown step (2 -> 1 -> 0)
+      }
+
+      if (tile.triggered && tile.stage > 0) {
+        tile.timer -= dt;
+        if (tile.timer <= 0) {
+          tile.stage -= 1;
+          if (tile.stage > 0) {
+            tile.timer = 0.85;
+          }
+        }
+      }
+
+      // Falling detection
+      if (tile.stage === 0 && onTile) {
+        this.state.mode = GAME_STATES.GAME_OVER;
+        this.syncUI();
+        return;
+      }
+    }
+  }
+
+  renderUnstableTiles(ctx) {
+    ctx.save();
+    for (const tile of this.unstableTiles) {
+      if (tile.stage === 0) {
+        // Fallen pit
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(tile.x, tile.y, tile.w, tile.h, 6);
+        ctx.fill();
+        ctx.stroke();
+        continue;
+      }
+
+      const shake = tile.triggered ? Math.sin(this.gameTime * 45) * 2.5 : 0;
+      const tx = tile.x + shake;
+      const ty = tile.y;
+
+      ctx.fillStyle =
+        tile.stage === 1
+          ? 'rgba(244, 63, 94, 0.28)'
+          : tile.triggered
+          ? 'rgba(245, 158, 11, 0.24)'
+          : 'rgba(148, 163, 184, 0.12)';
+      ctx.strokeStyle = tile.stage === 1 ? '#fb7185' : tile.triggered ? '#f59e0b' : '#64748b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(tx, ty, tile.w, tile.h, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Exactly two countdown indicators (2 -> 1)
+      ctx.fillStyle = tile.stage === 1 ? '#fda4af' : '#fde68a';
+      ctx.font = '800 14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(tile.stage), tx + tile.w / 2, ty + tile.h / 2 + 5);
+    }
+    ctx.restore();
   }
 
   renderFloorTiles(ctx) {
