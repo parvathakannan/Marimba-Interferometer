@@ -90,10 +90,18 @@ export class MarimbaInterferometerGame {
         { x: cx, y: midY - 110, radius: 18, angle: 0, active: true },
       ];
 
-      this.splitters = [
-        { x: cx - 135, y: midY - 30, radius: 16, angle: Math.PI / 4, cooldown: 0 },
-        { x: cx + 135, y: midY - 30, radius: 16, angle: -Math.PI / 4, cooldown: 0 },
-      ];
+      if (this.selectedLevel >= 3) {
+        this.splitters = [
+          { x: cx - 145, y: midY - 25, radius: 16, angle: Math.PI / 4, cooldown: 0, pitchShift: 1.0 },
+          { x: cx + 145, y: midY - 25, radius: 16, angle: -Math.PI / 4, cooldown: 0, pitchShift: 1.0 },
+          { x: cx, y: midY - 135, radius: 16, angle: 0, cooldown: 0, pitchShift: 1.25 },
+        ];
+      } else {
+        this.splitters = [
+          { x: cx - 135, y: midY - 30, radius: 16, angle: Math.PI / 4, cooldown: 0, pitchShift: 1.0 },
+          { x: cx + 135, y: midY - 30, radius: 16, angle: -Math.PI / 4, cooldown: 0, pitchShift: 1.0 },
+        ];
+      }
     } else {
       // Level 1: Beginner-friendly symmetrical narrow channels
       const wallW = Math.max(80, this.width * 0.16);
@@ -108,8 +116,8 @@ export class MarimbaInterferometerGame {
 
       // Interactive wave-splitters
       this.splitters = [
-        { x: cx - 120, y: midY - 95, radius: 16, angle: Math.PI / 4, cooldown: 0 },
-        { x: cx + 120, y: midY - 95, radius: 16, angle: -Math.PI / 4, cooldown: 0 },
+        { x: cx - 120, y: midY - 95, radius: 16, angle: Math.PI / 4, cooldown: 0, pitchShift: 1.0 },
+        { x: cx + 120, y: midY - 95, radius: 16, angle: -Math.PI / 4, cooldown: 0, pitchShift: 1.0 },
       ];
     }
 
@@ -406,7 +414,7 @@ export class MarimbaInterferometerGame {
               radius: 8,
               age: 0,
               color: '#22d3ee',
-              freq: wave.freq,
+              freq: wave.freq * (node.pitchShift || 1.0),
               isSplit: true,
             });
           }
@@ -718,18 +726,20 @@ export class MarimbaInterferometerGame {
   renderSplitters(ctx) {
     ctx.save();
 
-    // Two-node interferometer connection beam
+    // Multi-node interferometer network connections
     if (this.splitters.length >= 2) {
-      const a = this.splitters[0];
-      const b = this.splitters[1];
       ctx.strokeStyle = 'rgba(34, 211, 238, 0.35)';
       ctx.lineWidth = 2;
       ctx.setLineDash([6, 6]);
       ctx.lineDashOffset = -this.gameTime * 28;
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
-      ctx.stroke();
+      for (let i = 0; i < this.splitters.length; i++) {
+        const a = this.splitters[i];
+        const b = this.splitters[(i + 1) % this.splitters.length];
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
       ctx.setLineDash([]);
     }
 
