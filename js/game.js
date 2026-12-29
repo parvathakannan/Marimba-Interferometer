@@ -38,6 +38,8 @@ export class MarimbaInterferometerGame {
     };
     this.channels = [];
     this.splitters = [];
+    this.platforms = [];
+    this.machinery = [];
     this.draggedSplitter = null;
     this.width = 0;
     this.height = 0;
@@ -66,20 +68,50 @@ export class MarimbaInterferometerGame {
     const cx = this.width / 2;
     const midY = this.height * 0.48;
 
-    // Narrow channel barriers (AABB walls) creating acoustic corridors
-    const wallW = Math.max(80, this.width * 0.16);
-    const wallH = 16;
-    this.channels = [
-      { x: cx - wallW - 44, y: midY - 40, w: wallW, h: wallH },
-      { x: cx + 44, y: midY - 40, w: wallW, h: wallH },
-      { x: cx - wallW * 0.5, y: midY + 55, w: wallW, h: wallH },
-    ];
+    if (this.selectedLevel >= 2) {
+      // Level 2+: Advanced staggered narrow channels
+      const wallW = Math.max(70, this.width * 0.14);
+      const wallH = 16;
+      this.channels = [
+        { x: cx - wallW - 55, y: midY - 70, w: wallW, h: wallH },
+        { x: cx + 55, y: midY - 70, w: wallW, h: wallH },
+        { x: cx - wallW * 0.5, y: midY + 10, w: wallW, h: wallH },
+        { x: cx - wallW - 30, y: midY + 80, w: wallW * 0.8, h: wallH },
+        { x: cx + 30, y: midY + 80, w: wallW * 0.8, h: wallH },
+      ];
 
-    // Interactive wave-splitters
-    this.splitters = [
-      { x: cx - 120, y: midY - 95, radius: 16, angle: Math.PI / 4, cooldown: 0 },
-      { x: cx + 120, y: midY - 95, radius: 16, angle: -Math.PI / 4, cooldown: 0 },
-    ];
+      this.platforms = [
+        { x: cx - 150, y: midY - 120, w: 96, h: 42 },
+        { x: cx + 54, y: midY - 120, w: 96, h: 42 },
+        { x: cx - 48, y: midY - 35, w: 96, h: 36 },
+      ];
+
+      this.machinery = [
+        { x: cx, y: midY - 110, radius: 18, angle: 0, active: true },
+      ];
+
+      this.splitters = [
+        { x: cx - 135, y: midY - 30, radius: 16, angle: Math.PI / 4, cooldown: 0 },
+        { x: cx + 135, y: midY - 30, radius: 16, angle: -Math.PI / 4, cooldown: 0 },
+      ];
+    } else {
+      // Level 1: Beginner-friendly symmetrical narrow channels
+      const wallW = Math.max(80, this.width * 0.16);
+      const wallH = 16;
+      this.channels = [
+        { x: cx - wallW - 44, y: midY - 40, w: wallW, h: wallH },
+        { x: cx + 44, y: midY - 40, w: wallW, h: wallH },
+        { x: cx - wallW * 0.5, y: midY + 55, w: wallW, h: wallH },
+      ];
+      this.platforms = [];
+      this.machinery = [];
+
+      // Interactive wave-splitters
+      this.splitters = [
+        { x: cx - 120, y: midY - 95, radius: 16, angle: Math.PI / 4, cooldown: 0 },
+        { x: cx + 120, y: midY - 95, radius: 16, angle: -Math.PI / 4, cooldown: 0 },
+      ];
+    }
 
     if (this.player.x === 0 && this.player.y === 0) {
       this.player.x = cx;
@@ -261,6 +293,14 @@ export class MarimbaInterferometerGame {
     const x = clientX - rect.left;
     const y = clientY - rect.top;
 
+    // Check interactive acoustic machinery
+    for (const m of this.machinery) {
+      if (Math.hypot(x - m.x, y - m.y) <= m.radius + 10) {
+        m.active = !m.active;
+        return;
+      }
+    }
+
     // Check interactive wave-splitters first (drag to move, tap to rotate)
     for (const sp of this.splitters) {
       if (Math.hypot(x - sp.x, y - sp.y) <= sp.radius + 10) {
@@ -333,6 +373,10 @@ export class MarimbaInterferometerGame {
       fb.y -= dt * 22;
     }
     this.feedbackBanners = this.feedbackBanners.filter((f) => f.age < f.duration);
+
+    for (const m of this.machinery) {
+      if (m.active) m.angle += dt * 1.4;
+    }
 
     this.updatePlayer(dt);
 
@@ -463,7 +507,10 @@ export class MarimbaInterferometerGame {
 
     this.renderAmphitheaterBackdrop(ctx);
     this.renderFloorTiles(ctx);
+    this.renderWavePaths(ctx);
+    this.renderPlatforms(ctx);
     this.renderChannels(ctx);
+    this.renderMachinery(ctx);
     this.renderSplitters(ctx);
     this.renderWaves(ctx);
     this.renderTargets(ctx);
@@ -589,6 +636,67 @@ export class MarimbaInterferometerGame {
       ctx.moveTo(0, y);
       ctx.lineTo(this.width, y);
       ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  renderWavePaths(ctx) {
+    if (this.selectedLevel < 2 || this.splitters.length < 2) return;
+    const cx = this.width / 2;
+    const stageY = this.height - 150;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.22)';
+    ctx.shadowColor = '#22d3ee';
+    ctx.shadowBlur = 10;
+    ctx.lineWidth = 2;
+    for (const sp of this.splitters) {
+      ctx.beginPath();
+      ctx.moveTo(cx, stageY);
+      ctx.quadraticCurveTo(sp.x, stageY - 60, sp.x, sp.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  renderPlatforms(ctx) {
+    if (!this.platforms.length) return;
+    ctx.save();
+    for (const plat of this.platforms) {
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.72)';
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(plat.x, plat.y, plat.w, plat.h, 10);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  renderMachinery(ctx) {
+    if (!this.machinery.length) return;
+    ctx.save();
+    for (const m of this.machinery) {
+      ctx.save();
+      ctx.translate(m.x, m.y);
+      ctx.rotate(m.angle);
+      ctx.strokeStyle = m.active ? '#f59e0b' : '#64748b';
+      ctx.fillStyle = m.active ? 'rgba(245, 158, 11, 0.2)' : 'rgba(100, 116, 139, 0.15)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, m.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Gear spokes
+      for (let i = 0; i < 4; i++) {
+        ctx.rotate(Math.PI / 4);
+        ctx.beginPath();
+        ctx.moveTo(-m.radius - 4, 0);
+        ctx.lineTo(m.radius + 4, 0);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
     ctx.restore();
   }
