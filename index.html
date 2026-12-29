@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Marimba Interferometer</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header id="hud" class="hud hidden">
+      <div class="hud-group">
+        <span class="hud-label">SCORE</span>
+        <span id="hud-score" class="hud-value">0</span>
+      </div>
+      <div class="hud-group">
+        <span class="hud-label">RESONANCE</span>
+        <span id="hud-resonance" class="hud-value">0%</span>
+      </div>
+      <div class="hud-group">
+        <span class="hud-label">TIME</span>
+        <span id="hud-time" class="hud-value">60s</span>
+      </div>
+      <button id="btn-pause" class="hud-btn" type="button" aria-label="Pause Game">PAUSE</button>
+    </header>
+
+    <main id="canvas-wrapper">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Menu Overlay -->
+      <section id="overlay-menu" class="overlay">
+        <div class="panel">
+          <p class="eyebrow">ACOUSTIC &amp; WAVE SANDBOX</p>
+          <h1>Marimba Interferometer</h1>
+          <p class="subtitle">
+            Strike the rosewood bars to emit phase-locked acoustic waves.
+            Align constructive interference peaks with the target nodes.
+          </p>
+          <div class="controls-hint">
+            <span>Click / Tap bars or press <kbd>1</kbd>–<kbd>7</kbd></span>
+            <span><kbd>Space</kbd> / <kbd>Esc</kbd> to Pause</span>
+          </div>
+          <button id="btn-start" class="primary-btn" type="button">START EXPERIMENT</button>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="overlay-pause" class="overlay hidden">
+        <div class="panel">
+          <h2>EXPERIMENT PAUSED</h2>
+          <div class="btn-row">
+            <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
+            <button id="btn-restart-pause" class="secondary-btn" type="button">RESTART</button>
+            <button id="btn-menu-pause" class="secondary-btn" type="button">MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section id="overlay-gameover" class="overlay hidden">
+        <div class="panel">
+          <p class="eyebrow">EXPERIMENT COMPLETE</p>
+          <h2>Interference Logged</h2>
+          <p class="final-score">Final Score: <strong id="final-score">0</strong></p>
+          <div class="btn-row">
+            <button id="btn-restart-over" class="primary-btn" type="button">PLAY AGAIN</button>
+            <button id="btn-menu-over" class="secondary-btn" type="button">MENU</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
