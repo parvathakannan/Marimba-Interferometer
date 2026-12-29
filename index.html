@@ -122,15 +122,29 @@
         </div>
       </section>
 
-      <!-- Game Over Overlay -->
+      <!-- Game Over (Lose) Overlay -->
       <section id="overlay-gameover" class="overlay hidden">
         <div class="panel">
-          <p class="eyebrow">EXPERIMENT COMPLETE</p>
-          <h2>Interference Logged</h2>
+          <p class="eyebrow">TIME EXPIRED</p>
+          <h2>Resonance Incomplete</h2>
           <p class="final-score">Final Score: <strong id="final-score">0</strong></p>
           <div class="btn-row">
-            <button id="btn-restart-over" class="primary-btn" type="button">PLAY AGAIN</button>
+            <button id="btn-restart-over" class="primary-btn" type="button">RETRY LEVEL</button>
             <button id="btn-menu-over" class="secondary-btn" type="button">MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Victory (Win) Overlay -->
+      <section id="overlay-victory" class="overlay hidden">
+        <div class="panel">
+          <p class="eyebrow">OBJECTIVE COMPLETE</p>
+          <h2>Harmonic Victory!</h2>
+          <p class="final-score">Final Score: <strong id="victory-score">0</strong></p>
+          <div class="btn-row">
+            <button id="btn-next-level" class="primary-btn" type="button">NEXT LEVEL</button>
+            <button id="btn-restart-victory" class="secondary-btn" type="button">REPLAY</button>
+            <button id="btn-menu-victory" class="secondary-btn" type="button">MENU</button>
           </div>
         </div>
       </section>

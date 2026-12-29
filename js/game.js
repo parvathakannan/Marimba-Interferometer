@@ -1,5 +1,6 @@
 import {
   GAME_STATES,
+  LEVEL_OBJECTIVES,
   MARIMBA_BARS,
   WAVE_LIFETIME,
   WAVE_MAX_RADIUS,
@@ -15,6 +16,8 @@ export class MarimbaInterferometerGame {
     this.ui = ui;
     this.state = createInitialState();
     this.selectedLevel = 1;
+    this.unlockedLevel = Number(localStorage.getItem('marimba_unlocked_level')) || 1;
+    this.victoryTime = 0;
     this.pitchMultiplier = 1.0;
     this.malletType = 'medium';
     this.freqLabels = [];
@@ -285,6 +288,8 @@ export class MarimbaInterferometerGame {
         this.update(dt);
       } else if (this.state.mode === GAME_STATES.MENU) {
         this.menuTime += dt;
+      } else if (this.state.mode === GAME_STATES.VICTORY) {
+        this.victoryTime += dt;
       }
       this.render();
       this.rafId = requestAnimationFrame(tick);
@@ -419,6 +424,18 @@ export class MarimbaInterferometerGame {
         });
         this.state.targets.splice(i, 1);
         this.spawnTarget();
+
+        const objective = LEVEL_OBJECTIVES[this.selectedLevel] || 300;
+        if (this.state.score >= objective) {
+          this.state.mode = GAME_STATES.VICTORY;
+          this.victoryTime = 0;
+          if (this.selectedLevel >= this.unlockedLevel && this.selectedLevel < 3) {
+            this.unlockedLevel = this.selectedLevel + 1;
+            localStorage.setItem('marimba_unlocked_level', String(this.unlockedLevel));
+          }
+          this.syncUI();
+          return;
+        }
       }
     }
 
@@ -436,6 +453,11 @@ export class MarimbaInterferometerGame {
 
     if (this.state.mode === GAME_STATES.MENU) {
       this.renderAmphitheaterMenu(ctx);
+      return;
+    }
+
+    if (this.state.mode === GAME_STATES.VICTORY) {
+      this.renderVictoryAnimation(ctx);
       return;
     }
 
@@ -939,8 +961,27 @@ export class MarimbaInterferometerGame {
     ctx.restore();
   }
 
+  renderVictoryAnimation(ctx) {
+    this.renderAmphitheaterBackdrop(ctx);
+    const cx = this.width / 2;
+    const cy = this.height / 2;
+    ctx.save();
+    for (let i = 0; i < 6; i++) {
+      const phase = (this.victoryTime * 0.5 + i / 6) % 1;
+      const r = 20 + phase * Math.min(this.width, this.height) * 0.55;
+      ctx.strokeStyle = i % 2 === 0 ? '#34d399' : '#f59e0b';
+      ctx.globalAlpha = (1 - phase) * 0.65;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   updateHUD() {
-    this.ui.score.textContent = String(this.state.score);
+    const objective = LEVEL_OBJECTIVES[this.selectedLevel] || 300;
+    this.ui.score.textContent = `${this.state.score} / ${objective}`;
     this.ui.resonance.textContent = `${this.state.resonance}%`;
     if (this.ui.pitch) {
       this.ui.pitch.textContent = `${this.pitchMultiplier.toFixed(2)}×`;
@@ -954,12 +995,21 @@ export class MarimbaInterferometerGame {
     this.ui.menuOverlay.classList.toggle('hidden', mode !== GAME_STATES.MENU);
     this.ui.pauseOverlay.classList.toggle('hidden', mode !== GAME_STATES.PAUSED);
     this.ui.gameOverOverlay.classList.toggle('hidden', mode !== GAME_STATES.GAME_OVER);
+    if (this.ui.victoryOverlay) {
+      this.ui.victoryOverlay.classList.toggle('hidden', mode !== GAME_STATES.VICTORY);
+    }
     if (this.ui.touchControls) {
       this.ui.touchControls.classList.toggle('hidden', mode !== GAME_STATES.PLAYING);
     }
 
     if (mode === GAME_STATES.GAME_OVER) {
       this.ui.finalScore.textContent = String(this.state.score);
+    }
+    if (mode === GAME_STATES.VICTORY && this.ui.victoryScore) {
+      this.ui.victoryScore.textContent = String(this.state.score);
+    }
+    if (this.ui.onSyncLevels) {
+      this.ui.onSyncLevels(this.unlockedLevel);
     }
     this.updateHUD();
   }

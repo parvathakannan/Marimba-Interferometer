@@ -2,7 +2,14 @@ export const GAME_STATES = Object.freeze({
   MENU: 'MENU',
   PLAYING: 'PLAYING',
   PAUSED: 'PAUSED',
+  VICTORY: 'VICTORY',
   GAME_OVER: 'GAME_OVER',
+});
+
+export const LEVEL_OBJECTIVES = Object.freeze({
+  1: 300,
+  2: 500,
+  3: 700,
 });
 
 export const ROUND_DURATION = 60; // seconds

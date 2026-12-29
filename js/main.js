@@ -11,10 +11,21 @@ const ui = {
   pitch: document.getElementById('hud-pitch'),
   time: document.getElementById('hud-time'),
   finalScore: document.getElementById('final-score'),
+  victoryScore: document.getElementById('victory-score'),
   menuOverlay: document.getElementById('overlay-menu'),
   pauseOverlay: document.getElementById('overlay-pause'),
   gameOverOverlay: document.getElementById('overlay-gameover'),
+  victoryOverlay: document.getElementById('overlay-victory'),
   touchControls: document.getElementById('touch-controls'),
+  onSyncLevels: (unlockedLevel) => {
+    document.querySelectorAll('.level-card').forEach((card) => {
+      const lvl = Number(card.dataset.level) || 1;
+      const locked = lvl > unlockedLevel;
+      card.disabled = locked;
+      card.style.opacity = locked ? '0.45' : '1';
+      card.style.cursor = locked ? 'not-allowed' : 'pointer';
+    });
+  },
 };
 
 const game = new MarimbaInterferometerGame(canvas, ui);
@@ -67,6 +78,12 @@ document.getElementById('btn-restart-pause').addEventListener('click', () => gam
 document.getElementById('btn-menu-pause').addEventListener('click', () => game.toMenu());
 document.getElementById('btn-restart-over').addEventListener('click', () => game.start());
 document.getElementById('btn-menu-over').addEventListener('click', () => game.toMenu());
+document.getElementById('btn-next-level').addEventListener('click', () => {
+  const next = Math.min(3, game.selectedLevel + 1);
+  game.start(next);
+});
+document.getElementById('btn-restart-victory').addEventListener('click', () => game.start());
+document.getElementById('btn-menu-victory').addEventListener('click', () => game.toMenu());
 
 // Pointer input on canvas (strike bars, drag/rotate wave-splitters)
 canvas.addEventListener('pointerdown', (e) => {
