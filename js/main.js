@@ -1,4 +1,5 @@
 import { MARIMBA_BARS } from './config.js';
+import { audio } from './audio.js';
 import { MarimbaInterferometerGame } from './game.js';
 
 const canvas = document.getElementById('game-canvas');
@@ -16,8 +17,48 @@ const ui = {
 
 const game = new MarimbaInterferometerGame(canvas, ui);
 
+const levelsOverlay = document.getElementById('overlay-levels');
+const instructionsOverlay = document.getElementById('overlay-instructions');
+const exitOverlay = document.getElementById('overlay-exit');
+const soundBtn = document.getElementById('btn-sound');
+const soundLabel = document.getElementById('sound-label');
+
 // UI Buttons
 document.getElementById('btn-start').addEventListener('click', () => game.start());
+document.getElementById('btn-levels').addEventListener('click', () => {
+  levelsOverlay.classList.remove('hidden');
+});
+document.getElementById('btn-levels-back').addEventListener('click', () => {
+  levelsOverlay.classList.add('hidden');
+});
+document.querySelectorAll('.level-card').forEach((card) => {
+  card.addEventListener('click', () => {
+    const level = Number(card.dataset.level) || 1;
+    levelsOverlay.classList.add('hidden');
+    game.start(level);
+  });
+});
+
+document.getElementById('btn-instructions').addEventListener('click', () => {
+  instructionsOverlay.classList.remove('hidden');
+});
+document.getElementById('btn-instructions-back').addEventListener('click', () => {
+  instructionsOverlay.classList.add('hidden');
+});
+
+soundBtn.addEventListener('click', () => {
+  const muted = audio.toggleMute();
+  soundBtn.setAttribute('aria-pressed', String(muted));
+  soundLabel.textContent = muted ? 'SOUND: OFF' : 'SOUND: ON';
+});
+
+document.getElementById('btn-exit').addEventListener('click', () => {
+  exitOverlay.classList.remove('hidden');
+});
+document.getElementById('btn-exit-return').addEventListener('click', () => {
+  exitOverlay.classList.add('hidden');
+});
+
 document.getElementById('btn-pause').addEventListener('click', () => game.pause());
 document.getElementById('btn-resume').addEventListener('click', () => game.resume());
 document.getElementById('btn-restart-pause').addEventListener('click', () => game.start());

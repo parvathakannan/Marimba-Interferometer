@@ -27,20 +27,82 @@
     <main id="canvas-wrapper">
       <canvas id="game-canvas"></canvas>
 
-      <!-- Menu Overlay -->
-      <section id="overlay-menu" class="overlay">
-        <div class="panel">
+      <!-- Main Menu Overlay -->
+      <section id="overlay-menu" class="overlay menu-overlay">
+        <div class="menu-card">
           <p class="eyebrow">ACOUSTIC &amp; WAVE SANDBOX</p>
-          <h1>Marimba Interferometer</h1>
+          <h1 class="game-title">Marimba Interferometer</h1>
           <p class="subtitle">
-            Strike the rosewood bars to emit phase-locked acoustic waves.
-            Align constructive interference peaks with the target nodes.
+            Strike the rosewood bars in the amphitheater to emit phase-locked waves.
           </p>
-          <div class="controls-hint">
-            <span>Click / Tap bars or press <kbd>1</kbd>–<kbd>7</kbd></span>
-            <span><kbd>Space</kbd> / <kbd>Esc</kbd> to Pause</span>
+
+          <nav class="menu-actions" aria-label="Main Menu">
+            <button id="btn-start" class="menu-btn primary-btn" type="button">
+              <span class="btn-icon">▶</span> PLAY
+            </button>
+            <button id="btn-levels" class="menu-btn secondary-btn" type="button">
+              <span class="btn-icon">◈</span> LEVELS
+            </button>
+            <button id="btn-instructions" class="menu-btn secondary-btn" type="button">
+              <span class="btn-icon">?</span> INSTRUCTIONS
+            </button>
+            <div class="menu-row">
+              <button id="btn-sound" class="menu-btn secondary-btn" type="button" aria-pressed="false">
+                <span class="btn-icon">🔊</span> <span id="sound-label">SOUND: ON</span>
+              </button>
+              <button id="btn-exit" class="menu-btn danger-btn" type="button">
+                <span class="btn-icon">✕</span> EXIT
+              </button>
+            </div>
+          </nav>
+        </div>
+      </section>
+
+      <!-- Levels Modal -->
+      <section id="overlay-levels" class="overlay hidden">
+        <div class="panel">
+          <p class="eyebrow">SELECT CHAMBER</p>
+          <h2>Amphitheater Levels</h2>
+          <div class="level-list">
+            <button class="level-card" data-level="1" type="button">
+              <span class="level-name">I. Stone Courtyard</span>
+              <span class="level-desc">2 Target Nodes · 60s · Gentle Resonance</span>
+            </button>
+            <button class="level-card" data-level="2" type="button">
+              <span class="level-name">II. Rosewood Hall</span>
+              <span class="level-desc">3 Target Nodes · 60s · Harmonic Drift</span>
+            </button>
+            <button class="level-card" data-level="3" type="button">
+              <span class="level-name">III. Grand Rotunda</span>
+              <span class="level-desc">4 Target Nodes · 60s · Master Interferometry</span>
+            </button>
           </div>
-          <button id="btn-start" class="primary-btn" type="button">START EXPERIMENT</button>
+          <button id="btn-levels-back" class="secondary-btn" type="button">BACK</button>
+        </div>
+      </section>
+
+      <!-- Instructions Modal -->
+      <section id="overlay-instructions" class="overlay hidden">
+        <div class="panel">
+          <p class="eyebrow">HOW TO PLAY</p>
+          <h2>Acoustic Interferometry</h2>
+          <ul class="instructions-list">
+            <li>Click or tap the marimba bars—or press <kbd>1</kbd> through <kbd>7</kbd>—to emit circular sound waves.</li>
+            <li>Aim for <strong>constructive interference</strong>: overlap 2 or more wave rings at a glowing target node.</li>
+            <li>Charge a target node to 100% to score <strong>+100 points</strong> and spawn a new node.</li>
+            <li>Press <kbd>Space</kbd> or <kbd>Esc</kbd> anytime to pause the experiment.</li>
+          </ul>
+          <button id="btn-instructions-back" class="primary-btn" type="button">GOT IT</button>
+        </div>
+      </section>
+
+      <!-- Exit Overlay -->
+      <section id="overlay-exit" class="overlay hidden">
+        <div class="panel">
+          <p class="eyebrow">SESSION ENDED</p>
+          <h2>Thank You for Playing</h2>
+          <p class="subtitle">The amphitheater awaits your next acoustic experiment.</p>
+          <button id="btn-exit-return" class="primary-btn" type="button">RETURN TO MENU</button>
         </div>
       </section>
 

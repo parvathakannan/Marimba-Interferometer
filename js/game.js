@@ -14,6 +14,8 @@ export class MarimbaInterferometerGame {
     this.ctx = canvas.getContext('2d');
     this.ui = ui;
     this.state = createInitialState();
+    this.selectedLevel = 1;
+    this.menuTime = 0;
     this.width = 0;
     this.height = 0;
     this.rafId = null;
@@ -65,11 +67,14 @@ export class MarimbaInterferometerGame {
     });
   }
 
-  start() {
+  start(level = this.selectedLevel) {
+    this.selectedLevel = level;
     resetRunState(this.state);
     this.state.mode = GAME_STATES.PLAYING;
-    this.spawnTarget();
-    this.spawnTarget();
+    const targetCount = Math.min(4, Math.max(2, level + 1));
+    for (let i = 0; i < targetCount; i++) {
+      this.spawnTarget();
+    }
     this.syncUI();
   }
 
@@ -155,6 +160,8 @@ export class MarimbaInterferometerGame {
 
       if (this.state.mode === GAME_STATES.PLAYING) {
         this.update(dt);
+      } else if (this.state.mode === GAME_STATES.MENU) {
+        this.menuTime += dt;
       }
       this.render();
       this.rafId = requestAnimationFrame(tick);
@@ -229,10 +236,56 @@ export class MarimbaInterferometerGame {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.width, this.height);
 
+    if (this.state.mode === GAME_STATES.MENU) {
+      this.renderAmphitheaterMenu(ctx);
+      return;
+    }
+
     this.renderGrid(ctx);
     this.renderWaves(ctx);
     this.renderTargets(ctx);
     this.renderBars(ctx);
+  }
+
+  renderAmphitheaterMenu(ctx) {
+    const cx = this.width / 2;
+    const stageY = this.height * 0.86;
+    const maxR = Math.hypot(this.width, this.height) * 0.78;
+
+    ctx.save();
+
+    // Stage spotlight glow
+    const grad = ctx.createRadialGradient(cx, stageY, 10, cx, stageY, maxR * 0.75);
+    grad.addColorStop(0, 'rgba(245, 158, 11, 0.24)');
+    grad.addColorStop(0.45, 'rgba(34, 211, 238, 0.08)');
+    grad.addColorStop(1, 'rgba(11, 15, 23, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, this.width, this.height);
+
+    // Tiered amphitheater stone/wood arcs
+    const tiers = 7;
+    for (let i = 1; i <= tiers; i++) {
+      const r = (maxR / tiers) * i * 0.88;
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(245, 158, 11, 0.14)' : 'rgba(148, 163, 184, 0.12)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, stageY, r, Math.PI * 1.06, Math.PI * 1.94);
+      ctx.stroke();
+    }
+
+    // Animated acoustic wave rings from the marimba stage
+    for (let i = 0; i < 4; i++) {
+      const phase = (this.menuTime * 0.35 + i * 0.25) % 1;
+      const r = 30 + phase * maxR * 0.7;
+      ctx.strokeStyle = i % 2 === 0 ? '#f59e0b' : '#22d3ee';
+      ctx.globalAlpha = (1 - phase) * 0.35;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(cx, stageY, r, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.stroke();
+    }
+
+    ctx.restore();
   }
 
   renderGrid(ctx) {

@@ -1,6 +1,12 @@
 class MarimbaAudio {
   constructor() {
     this.ctx = null;
+    this.isMuted = false;
+  }
+
+  toggleMute() {
+    this.isMuted = !this.isMuted;
+    return this.isMuted;
   }
 
   ensureContext() {
@@ -16,6 +22,7 @@ class MarimbaAudio {
   }
 
   playBar(freq) {
+    if (this.isMuted) return;
     this.ensureContext();
     if (!this.ctx) return;
 
@@ -53,6 +60,7 @@ class MarimbaAudio {
   }
 
   playResonanceChime() {
+    if (this.isMuted) return;
     this.ensureContext();
     if (!this.ctx) return;
 
