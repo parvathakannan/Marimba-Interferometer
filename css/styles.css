@@ -367,3 +367,76 @@ kbd {
 .instructions-list strong {
   color: var(--text-main);
 }
+
+/* Visible Mobile / Touch Controls */
+.touch-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0.75rem;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 0 1rem;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.dpad,
+.action-pad {
+  pointer-events: auto;
+}
+
+.dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 44px);
+  grid-template-rows: repeat(3, 44px);
+  gap: 4px;
+}
+
+.dpad-up { grid-column: 2; grid-row: 1; }
+.dpad-left { grid-column: 1; grid-row: 2; }
+.dpad-right { grid-column: 3; grid-row: 2; }
+.dpad-down { grid-column: 2; grid-row: 3; }
+
+.action-pad {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  align-items: flex-end;
+}
+
+.pitch-group,
+.action-row {
+  display: flex;
+  gap: 0.45rem;
+}
+
+.ctrl-btn {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(15, 23, 42, 0.72);
+  color: var(--text-main);
+  font-weight: 700;
+  font-size: 0.76rem;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(6px);
+  touch-action: none;
+  cursor: pointer;
+  transition: background 0.1s ease, transform 0.08s ease;
+}
+
+.ctrl-btn:active,
+.ctrl-btn.active {
+  background: rgba(34, 211, 238, 0.32);
+  border-color: var(--accent-cyan);
+  transform: scale(0.95);
+}
+
+.action-interact {
+  border-color: rgba(245, 158, 11, 0.5);
+  color: #fde68a;
+}

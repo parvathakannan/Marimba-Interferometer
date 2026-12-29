@@ -15,6 +15,7 @@ export class MarimbaInterferometerGame {
     this.ui = ui;
     this.state = createInitialState();
     this.selectedLevel = 1;
+    this.pitchMultiplier = 1.0;
     this.menuTime = 0;
     this.gameTime = 0;
     this.mallets = [];
@@ -164,13 +165,41 @@ export class MarimbaInterferometerGame {
     });
   }
 
-  strikeBar(index) {
+  adjustPitch(delta) {
+    this.pitchMultiplier = Math.max(0.75, Math.min(1.5, Number((this.pitchMultiplier + delta).toFixed(2))));
+  }
+
+  interact() {
+    if (this.state.mode !== GAME_STATES.PLAYING) return;
+
+    // Rotate nearest splitter if within 70px
+    for (const sp of this.splitters) {
+      if (Math.hypot(this.player.x - sp.x, this.player.y - sp.y) <= 70) {
+        sp.angle += Math.PI / 4;
+        return;
+      }
+    }
+
+    // Otherwise strike nearest marimba bar
+    let nearest = null;
+    let bestDist = Infinity;
+    for (const bar of this.state.bars) {
+      const d = Math.hypot(this.player.x - bar.cx, this.player.y - bar.cy);
+      if (d < bestDist) {
+        bestDist = d;
+        nearest = bar;
+      }
+    }
+    if (nearest) {
+      this.strikeBar(nearest.index);
+    }
+  }
     if (this.state.mode !== GAME_STATES.PLAYING) return;
     const bar = this.state.bars[index];
     if (!bar) return;
 
     bar.hitFlash = 1;
-    audio.playBar(bar.freq);
+    audio.playBar(bar.freq * this.pitchMultiplier);
 
     // Spawn a colorful mallet strike animation
     this.mallets.push({
@@ -748,6 +777,9 @@ export class MarimbaInterferometerGame {
     this.ui.menuOverlay.classList.toggle('hidden', mode !== GAME_STATES.MENU);
     this.ui.pauseOverlay.classList.toggle('hidden', mode !== GAME_STATES.PAUSED);
     this.ui.gameOverOverlay.classList.toggle('hidden', mode !== GAME_STATES.GAME_OVER);
+    if (this.ui.touchControls) {
+      this.ui.touchControls.classList.toggle('hidden', mode !== GAME_STATES.PLAYING);
+    }
 
     if (mode === GAME_STATES.GAME_OVER) {
       this.ui.finalScore.textContent = String(this.state.score);

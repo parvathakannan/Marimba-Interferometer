@@ -13,6 +13,7 @@ const ui = {
   menuOverlay: document.getElementById('overlay-menu'),
   pauseOverlay: document.getElementById('overlay-pause'),
   gameOverOverlay: document.getElementById('overlay-gameover'),
+  touchControls: document.getElementById('touch-controls'),
 };
 
 const game = new MarimbaInterferometerGame(canvas, ui);
@@ -82,6 +83,21 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
+  if (e.code === 'KeyE') {
+    game.interact();
+    return;
+  }
+
+  if (e.code === 'Minus' || e.code === 'BracketLeft') {
+    game.adjustPitch(-0.05);
+    return;
+  }
+
+  if (e.code === 'Equal' || e.code === 'BracketRight') {
+    game.adjustPitch(0.05);
+    return;
+  }
+
   const barIndex = MARIMBA_BARS.findIndex((b) => b.key === e.key);
   if (barIndex !== -1) {
     game.strikeBar(barIndex);
@@ -90,6 +106,46 @@ window.addEventListener('keydown', (e) => {
 
 window.addEventListener('keyup', (e) => {
   game.keys.delete(e.code);
+});
+
+// Visible Mobile / Touch Controls
+function bindHoldKey(elementId, keyCode) {
+  const el = document.getElementById(elementId);
+  const press = (e) => {
+    e.preventDefault();
+    game.keys.add(keyCode);
+    el.classList.add('active');
+  };
+  const release = () => {
+    game.keys.delete(keyCode);
+    el.classList.remove('active');
+  };
+  el.addEventListener('pointerdown', press);
+  el.addEventListener('pointerup', release);
+  el.addEventListener('pointerleave', release);
+  el.addEventListener('pointercancel', release);
+}
+
+bindHoldKey('ctrl-up', 'ArrowUp');
+bindHoldKey('ctrl-down', 'ArrowDown');
+bindHoldKey('ctrl-left', 'ArrowLeft');
+bindHoldKey('ctrl-right', 'ArrowRight');
+
+document.getElementById('ctrl-interact').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  game.interact();
+});
+document.getElementById('ctrl-pitch-down').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  game.adjustPitch(-0.05);
+});
+document.getElementById('ctrl-pitch-up').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  game.adjustPitch(0.05);
+});
+document.getElementById('ctrl-pause').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  game.togglePause();
 });
 
 // Responsive resize
