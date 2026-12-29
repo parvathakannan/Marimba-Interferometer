@@ -450,6 +450,37 @@ export class MarimbaInterferometerGame {
     this.renderFeedbackBanners(ctx);
     this.renderPlayer(ctx);
     this.renderMallets(ctx);
+    if (this.selectedLevel === 1) {
+      this.renderLevel1Guide(ctx);
+    }
+  }
+
+  renderLevel1Guide(ctx) {
+    const target = this.state.targets[0];
+    if (!target) return;
+    const matchBar = this.state.bars.find(
+      (b) => Math.abs(b.freq * this.pitchMultiplier - target.targetFreq) <= 35
+    );
+    const hint = matchBar
+      ? `Level 1 Guide: Match ${Math.round(target.targetFreq)} Hz — Strike [${matchBar.key}] ${matchBar.note}`
+      : `Level 1 Guide: Adjust Pitch to match ${Math.round(target.targetFreq)} Hz`;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
+    ctx.lineWidth = 1.5;
+    const boxW = Math.min(420, this.width - 32);
+    const boxX = (this.width - boxW) / 2;
+    ctx.beginPath();
+    ctx.roundRect(boxX, 12, boxW, 30, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#a7f3d0';
+    ctx.font = '600 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(hint, this.width / 2, 31);
+    ctx.restore();
   }
 
   renderFeedbackBanners(ctx) {
@@ -820,8 +851,17 @@ export class MarimbaInterferometerGame {
 
   renderBars(ctx) {
     ctx.save();
+    // Highlight matching marimba bars in Level 1 (guided puzzle)
+    const isLevel1 = this.selectedLevel === 1;
+    const isGuidedMatch = (barFreq) =>
+      isLevel1 &&
+      this.state.targets.some(
+        (t) => Math.abs(barFreq * this.pitchMultiplier - t.targetFreq) <= 35
+      );
+
     for (const bar of this.state.bars) {
       const flash = bar.hitFlash;
+      const guided = isGuidedMatch(bar.freq);
 
       // Brass/bronze resonator tube beneath each wooden bar
       const tubeW = Math.min(18, bar.w * 0.36);
@@ -847,10 +887,10 @@ export class MarimbaInterferometerGame {
       }
 
       ctx.fillStyle = woodGrad;
-      ctx.strokeStyle = bar.color;
-      ctx.shadowColor = flash > 0.05 ? bar.color : 'transparent';
-      ctx.shadowBlur = flash * 16;
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = guided ? '#34d399' : bar.color;
+      ctx.shadowColor = flash > 0.05 ? bar.color : guided ? '#34d399' : 'transparent';
+      ctx.shadowBlur = flash > 0.05 ? flash * 16 : guided ? 10 : 0;
+      ctx.lineWidth = guided ? 3 : 2;
 
       ctx.beginPath();
       ctx.roundRect(bar.x, bar.y, bar.w, bar.h, 8);
