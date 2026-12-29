@@ -18,6 +18,7 @@ export class MarimbaInterferometerGame {
     this.pitchMultiplier = 1.0;
     this.malletType = 'medium';
     this.freqLabels = [];
+    this.feedbackBanners = [];
     this.menuTime = 0;
     this.gameTime = 0;
     this.mallets = [];
@@ -158,13 +159,16 @@ export class MarimbaInterferometerGame {
     const padX = Math.max(50, this.width * 0.12);
     const minY = Math.max(50, this.height * 0.14);
     const maxY = Math.max(minY + 40, this.height * 0.54);
+    const sampleBar = MARIMBA_BARS[Math.floor(Math.random() * MARIMBA_BARS.length)];
 
     this.state.targets.push({
       x: padX + Math.random() * (this.width - padX * 2),
       y: minY + Math.random() * (maxY - minY),
       radius: 18,
       charge: 0,
+      targetFreq: sampleBar.freq,
       pulse: Math.random() * Math.PI * 2,
+      cancelCooldown: 0,
     });
   }
 
@@ -318,6 +322,13 @@ export class MarimbaInterferometerGame {
     }
     this.freqLabels = this.freqLabels.filter((l) => l.age < l.duration);
 
+    // Update feedback banners
+    for (const fb of this.feedbackBanners) {
+      fb.age += dt;
+      fb.y -= dt * 22;
+    }
+    this.feedbackBanners = this.feedbackBanners.filter((f) => f.age < f.duration);
+
     this.updatePlayer(dt);
 
     // Propagate waves
@@ -355,22 +366,40 @@ export class MarimbaInterferometerGame {
       }
     }
 
-    // Check constructive interference at target nodes
+    // Check constructive vs. destructive interference at target nodes
     let totalCharge = 0;
     for (let i = this.state.targets.length - 1; i >= 0; i--) {
       const target = this.state.targets[i];
       target.pulse += dt * 3;
+      if (target.cancelCooldown > 0) target.cancelCooldown = Math.max(0, target.cancelCooldown - dt);
 
-      let overlappingWaves = 0;
+      let matchedWaves = 0;
+      let clashedWaves = 0;
       for (const wave of this.state.waves) {
         const dist = Math.hypot(wave.x - target.x, wave.y - target.y);
         if (Math.abs(dist - wave.radius) <= 22) {
-          overlappingWaves++;
+          if (Math.abs((wave.freq || target.targetFreq) - target.targetFreq) <= 35) {
+            matchedWaves++;
+          } else {
+            clashedWaves++;
+          }
         }
       }
 
-      if (overlappingWaves >= 2) {
-        target.charge = Math.min(1, target.charge + dt * 2.4 * overlappingWaves);
+      if (matchedWaves >= 2) {
+        target.charge = Math.min(1, target.charge + dt * 2.4 * matchedWaves);
+      } else if (clashedWaves >= 2 && target.cancelCooldown <= 0) {
+        target.charge = Math.max(0, target.charge - 0.25);
+        target.cancelCooldown = 0.8;
+        audio.playCancellationThud();
+        this.feedbackBanners.push({
+          x: target.x,
+          y: target.y - 26,
+          text: 'DESTRUCTIVE CANCELLATION!',
+          color: '#fb7185',
+          age: 0,
+          duration: 1.0,
+        });
       } else {
         target.charge = Math.max(0, target.charge - dt * 0.45);
       }
@@ -380,6 +409,14 @@ export class MarimbaInterferometerGame {
       if (target.charge >= 1) {
         this.state.score += 100;
         audio.playResonanceChime();
+        this.feedbackBanners.push({
+          x: target.x,
+          y: target.y - 26,
+          text: 'RESONANCE! +100',
+          color: '#34d399',
+          age: 0,
+          duration: 1.1,
+        });
         this.state.targets.splice(i, 1);
         this.spawnTarget();
       }
@@ -410,8 +447,23 @@ export class MarimbaInterferometerGame {
     this.renderTargets(ctx);
     this.renderBars(ctx);
     this.renderFreqLabels(ctx);
+    this.renderFeedbackBanners(ctx);
     this.renderPlayer(ctx);
     this.renderMallets(ctx);
+  }
+
+  renderFeedbackBanners(ctx) {
+    ctx.save();
+    ctx.font = '800 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    for (const fb of this.feedbackBanners) {
+      ctx.globalAlpha = Math.max(0, 1 - fb.age / fb.duration);
+      ctx.fillStyle = fb.color;
+      ctx.shadowColor = fb.color;
+      ctx.shadowBlur = 8;
+      ctx.fillText(fb.text, fb.x, fb.y);
+    }
+    ctx.restore();
   }
 
   renderFreqLabels(ctx) {
@@ -703,6 +755,13 @@ export class MarimbaInterferometerGame {
         ctx.arc(wave.x, wave.y, wave.radius - ringGap, 0, Math.PI * 2);
         ctx.stroke();
       }
+
+      // Target frequency label
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '700 11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${Math.round(target.targetFreq)} Hz`, target.x, target.y + r + 20);
     }
     ctx.restore();
   }
@@ -748,6 +807,13 @@ export class MarimbaInterferometerGame {
         );
         ctx.stroke();
       }
+
+      // Target frequency label
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '700 11px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${Math.round(target.targetFreq)} Hz`, target.x, target.y + r + 20);
     }
     ctx.restore();
   }
